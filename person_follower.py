@@ -14,8 +14,14 @@ from the PC at 66 Hz, and fights twist_to_command_node, which bringup also start
 Safe by default: it only PRINTS what it would send until -p drive:=true.
 It publishes zero velocity when nobody is seen, when frames stop or get old, and on Ctrl+C.
 
-  python3 person_follower.py                                  # dry run, window with boxes
+  python3 person_follower.py                                  # dry run, window with boxes + RViz
   python3 person_follower.py --ros-args -p drive:=true        # robot turns and walks
+  python3 person_follower.py --ros-args -p rviz:=false        # without RViz
+
+RViz (mini_pupper_live.rviz, next to this file) starts automatically and closes on exit. It shows
+the live robot model, a green cylinder where the person is estimated to be (bearing from the box
+centre, distance from the box width), and the annotated camera image
+(/person_follower/debug/compressed). Markers: /person_follower/markers, frame base_link.
   python3 person_follower.py --ros-args -p image_topic:=/image_raw   # raw images (heavy on Wi-Fi)
 """
 import os
@@ -32,6 +38,9 @@ from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from rclpy.signals import SignalHandlerOptions
 from sensor_msgs.msg import CompressedImage, Image
+from visualization_msgs.msg import Marker, MarkerArray
+import math
+import subprocess
 
 PERSON = 0  # COCO class id
 
@@ -107,6 +116,11 @@ class PersonFollower(Node):
         p('walk_start', 0.28)             # start walking when the box is narrower than this
         p('lost_timeout', 0.5)            # s without a detection -> stop
         p('max_frame_age', 0.5)           # s; older frames (clock-synced machines only) -> stop
+        p('rviz', True)                   # start RViz with mini_pupper_live.rviz, close it on exit
+        p('rviz_config', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mini_pupper_live.rviz'))
+        p('camera_hfov_deg', 62.2)        # Pi camera v2 horizontal field of view
+        p('person_width_m', 0.45)         # assumed shoulder width, for the distance estimate
+        p('camera_x_m', 0.10)             # camera ahead of base_link (marker position only)
 
         self.detector = PersonDetector(self.get_parameter('model').value, self.get_parameter('confidence').value)
         self.get_logger().info(f'model {os.path.basename(self.get_parameter("model").value)}, input {self.detector.size}px')
@@ -131,7 +145,18 @@ class PersonFollower(Node):
         else:
             self.create_subscription(Image, topic, self.on_raw, qos)
         self.pub = self.create_publisher(Twist, '/cmd_vel', 10)
+        # For RViz: annotated camera image and a marker where the person is estimated to be
+        self.dbg_pub = self.create_publisher(CompressedImage, '/person_follower/debug/compressed', 1)  # reliable: any viewer matches
+        self.marker_pub = self.create_publisher(MarkerArray, '/person_follower/markers', 10)
         self.create_timer(0.1, self.on_timer)
+        self.rviz = None
+        if self.get_parameter('rviz').value and os.environ.get('DISPLAY'):
+            cfg = self.get_parameter('rviz_config').value
+            if os.path.isfile(cfg):
+                self.rviz = subprocess.Popen(['rviz2', '-d', cfg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                self.get_logger().info(f'RViz started with {cfg}')
+            else:
+                self.get_logger().warn(f'RViz config not found: {cfg}')
         mode = 'DRIVING' if self.get_parameter('drive').value else 'dry run (not driving)'
         self.get_logger().info(f'person_follower started: {mode}, images from {topic}')
 
@@ -192,10 +217,55 @@ class PersonFollower(Node):
             self.get_logger().info(f'{self.fps:.1f} fps in, YOLO {self.infer_ms:.1f} ms, frame age {age}, '
                                    f'{len(people)} people, cmd x={self.cmd.linear.x:.2f} z={self.cmd.angular.z:.2f}')
 
-        if self.show:
-            self.draw(bgr, people, chosen)
+        want_image = self.show or self.dbg_pub.get_subscription_count() > 0
+        if want_image:
+            self.annotate(bgr, people, chosen)
+            if self.dbg_pub.get_subscription_count() > 0:
+                out = CompressedImage(format='jpeg', data=cv2.imencode('.jpg', bgr, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes())
+                out.header.stamp = self.get_clock().now().to_msg()
+                out.header.frame_id = 'camera_link'
+                self.dbg_pub.publish(out)
+            if self.show:
+                cv2.imshow('Mini Pupper person follower', cv2.resize(bgr, (w * 2, h * 2)))
+                cv2.waitKey(1)
+        if people:
+            self.publish_marker()
 
-    def draw(self, bgr, people, chosen):
+    def publish_marker(self):
+        """Cylinder + label where the followed person is, in base_link (robot frame).
+
+        Bearing from the box centre and the camera field of view; distance from the box width,
+        assuming a person about person_width_m wide. A rough estimate, for visualisation only.
+        """
+        g = lambda n: self.get_parameter(n).value  # noqa: E731
+        half_fov = math.radians(g('camera_hfov_deg')) / 2.0
+        bearing = -math.atan(self.err * math.tan(half_fov))          # left of centre = positive (ROS)
+        dist = g('person_width_m') / (2.0 * math.tan(half_fov) * max(self.width, 1e-3))
+        dist = clamp(dist, 0.3, 6.0)
+        x = g('camera_x_m') + dist * math.cos(bearing)
+        y = dist * math.sin(bearing)
+        markers = MarkerArray()
+        for mid, kind in ((0, Marker.CYLINDER), (1, Marker.TEXT_VIEW_FACING)):
+            m = Marker()
+            m.header.frame_id = 'base_link'   # stamp 0 = use the latest transform
+            m.ns, m.id, m.type, m.action = 'person', mid, kind, Marker.ADD
+            m.pose.orientation.w = 1.0
+            m.pose.position.x, m.pose.position.y = x, y
+            m.lifetime.nanosec = 500_000_000  # disappears 0.5 s after the person is lost
+            if kind == Marker.CYLINDER:
+                m.pose.position.z = 0.85
+                m.scale.x = m.scale.y = 0.35
+                m.scale.z = 1.7
+                m.color.r, m.color.g, m.color.b, m.color.a = 0.1, 0.9, 0.2, 0.6
+            else:
+                m.pose.position.z = 1.9
+                m.scale.z = 0.15
+                m.color.r = m.color.g = m.color.b = m.color.a = 1.0
+                m.text = f'person {dist:.1f} m'
+            markers.markers.append(m)
+        self.marker_pub.publish(markers)
+
+    def annotate(self, bgr, people, chosen):
         for b in people:
             colour = (0, 255, 0) if b is chosen else (0, 160, 255)
             cv2.rectangle(bgr, (int(b[0]), int(b[1])), (int(b[2]), int(b[3])), colour, 2)
@@ -207,8 +277,6 @@ class PersonFollower(Node):
         text = f'{mode} {self.fps:.0f}fps yolo {self.infer_ms:.0f}ms age {age} x={self.cmd.linear.x:.2f} z={self.cmd.angular.z:+.2f}'
         cv2.putText(bgr, text, (4, h - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.35, (0, 0, 0), 3)
         cv2.putText(bgr, text, (4, h - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.35, (255, 255, 255), 1)
-        cv2.imshow('Mini Pupper person follower', cv2.resize(bgr, (w * 2, h * 2)))
-        cv2.waitKey(1)
 
     # ---------- control, 10 Hz ----------
     def on_timer(self):
@@ -251,6 +319,12 @@ class PersonFollower(Node):
             for _ in range(3):
                 self.pub.publish(Twist())
                 time.sleep(0.05)
+        if self.rviz is not None and self.rviz.poll() is None:
+            self.rviz.terminate()
+            try:
+                self.rviz.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                self.rviz.kill()
 
 
 def main():

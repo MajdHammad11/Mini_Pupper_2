@@ -7,5 +7,5 @@ The Mini Pupper 2 streams JPEG video; a laptop with ROS 2 Jazzy detects people w
 | [LAB_MANUAL.md](LAB_MANUAL.md) | Short guide: what it is, safety, what was tested, common problems. |
 | [DEMO_RUNBOOK.md](DEMO_RUNBOOK.md) | Every command: new laptop install, Gazebo simulation, person follower on the robot. |
 | [person_follower.py](person_follower.py) | The person-follower application (runs on the laptop). |
-| [mini_pupper_live.rviz](mini_pupper_live.rviz) | RViz layout: robot model following the real legs, plus camera. |
+| [mini_pupper_live.rviz](mini_pupper_live.rviz) | RViz layout (opened by the follower): live robot model, person marker, annotated camera image. |
 | [archive/](archive/) | Full engineering record, earlier setup notes, the red-object follower, lab documentation (.docx). |

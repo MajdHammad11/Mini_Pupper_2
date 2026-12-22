@@ -158,7 +158,11 @@ ros2 run teleop_twist_keyboard teleop_twist_keyboard   # z a few times, i, k. Ct
 python3 ~/Mini_Pupper_2_docs/person_follower.py
 ```
 
-A window shows the camera with a green box on the person, the fps and the command. The terminal prints `would send ...`.
+Two windows open:
+- the camera with a green box on the person, the fps and the command;
+- **RViz**, started automatically: the 3D robot model moving with the real legs, a **green cylinder where the person is** (with the estimated distance), and the annotated camera image. RViz closes when the follower stops. Use `-p rviz:=false` to run without it.
+
+The terminal prints `would send ...`.
 
 ### 3.8 [x] [LAPTOP] person follower, driving
 
@@ -170,11 +174,17 @@ Stand about 2 m in front of the robot and walk slowly backwards and sideways. It
 
 Tuning if needed: `-p max_angular:=0.8` (turns softer), `-p target_width:=0.30` (stops farther away), `-p max_linear:=0.10` (walks slower).
 
-### 3.9 [x] [LAPTOP] optional: RViz digital twin (3D model moves with the real legs, plus camera)
+In RViz the robot stays in the centre (fixed frame `base_link`) and the person cylinder swings to the front as the robot turns toward you. To see the robot travel across the grid instead, set **Global Options > Fixed Frame** to `odom` (estimated position; it drifts).
+
+The person marker, the annotated image in RViz and the automatic RViz start were added after the robot test and **only tested offline** (recorded video on the laptop). The robot model and camera in RViz were tested with the real robot.
+
+### 3.9 [LAPTOP] RViz on its own (without the follower)
 
 ```bash
 rviz2 -d ~/Mini_Pupper_2_docs/mini_pupper_live.rviz
 ```
+
+The robot model works; the camera panel and person marker stay empty unless the follower runs.
 
 ### 3.10 Shut down
 

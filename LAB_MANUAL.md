@@ -26,7 +26,7 @@ The robot only streams compressed video and runs the walking gait. All detection
 | `LAB_MANUAL.md` | This guide. |
 | `DEMO_RUNBOOK.md` | Every command in order: laptop install, Gazebo simulation, person follower on the robot. **Start here to run it.** |
 | `person_follower.py` | The person-follower application (runs on the laptop). |
-| `mini_pupper_live.rviz` | RViz layout: 3D robot model that moves with the real legs, plus the camera. |
+| `mini_pupper_live.rviz` | RViz layout, opened automatically by the follower: 3D robot model that moves with the real legs, a marker where the person is, and the annotated camera image. |
 | `archive/BRINGUP.md` | Full engineering record: every command that worked, measurements, and a troubleshooting log. |
 | `archive/` (other files) | Earlier setup notes, the red-object follower (not proven), and the original lab documentation (.docx). Paths inside the archived notes still point to the old top-level location. |
 
@@ -65,6 +65,7 @@ No robot available? Run the Gazebo simulation with keyboard control (`DEMO_RUNBO
 | Robot bringup, keyboard drive, RViz model following the real legs | worked |
 | JPEG camera stream: 10 KB a frame, 23x less data than raw video | measured |
 | Person follower: 17 to 30 fps, about 8 ms detection, robot turned toward and followed the person | worked |
+| Person marker and annotated image in RViz, RViz starting with the follower | tested offline only (recorded video) |
 | MangDang's own tracking demo (`mini_pupper_tracking`) | works but laggy, and only turns |
 | Red-object follower | not proven |
 | Mapping and navigation | not possible: this robot has no LiDAR |
