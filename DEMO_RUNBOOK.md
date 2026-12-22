@@ -176,7 +176,9 @@ Tuning if needed: `-p max_angular:=0.8` (turns softer), `-p target_width:=0.30` 
 
 In RViz the robot stays in the centre (fixed frame `base_link`) and the person cylinder swings to the front as the robot turns toward you. To see the robot travel across the grid instead, set **Global Options > Fixed Frame** to `odom` (estimated position; it drifts).
 
-The person marker, the annotated image in RViz and the automatic RViz start were added after the robot test and **only tested offline** (recorded video on the laptop). The robot model and camera in RViz were tested with the real robot.
+Tested with the real robot (2026-12-23): RViz starts with the follower, the green person cylinder and the annotated camera image appear, and the robot follows in drive mode.
+
+**Known issue: the legs in RViz can stay frozen** while the real robot walks. Cause (MangDang's `mini_pupper_hardware` driver, not our code): after a single slow servo read (more than 10 ms, the Pi is busy with camera + bringup), every later reply is paired with the wrong request (`Invalid get_position response` in the robot's `~/.ros/log/ros2_control_node_*.log`), so `/joint_states` stops changing. Walking is not affected. A restart of bringup clears it until the next slow read. A 4-line fix in `esp32_interface.cpp` (drain stale replies before each request) is described in `archive/BRINGUP.md`; it was not applied.
 
 ### 3.9 [LAPTOP] RViz on its own (without the follower)
 

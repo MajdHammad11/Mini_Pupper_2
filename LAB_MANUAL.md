@@ -65,7 +65,8 @@ No robot available? Run the Gazebo simulation with keyboard control (`DEMO_RUNBO
 | Robot bringup, keyboard drive, RViz model following the real legs | worked |
 | JPEG camera stream: 10 KB a frame, 23x less data than raw video | measured |
 | Person follower: 17 to 30 fps, about 8 ms detection, robot turned toward and followed the person | worked |
-| Person marker and annotated image in RViz, RViz starting with the follower | tested offline only (recorded video) |
+| Person marker and annotated image in RViz, RViz starting with the follower | worked (2026-12-23) |
+| Legs moving in RViz while the robot runs the camera | **known issue**: can freeze (driver bug, see below) |
 | MangDang's own tracking demo (`mini_pupper_tracking`) | works but laggy, and only turns |
 | Red-object follower | not proven |
 | Mapping and navigation | not possible: this robot has no LiDAR |
@@ -80,6 +81,7 @@ No robot available? Run the Gazebo simulation with keyboard control (`DEMO_RUNBO
 | SSH freezes after `apt install` on the robot | Use `sudo NEEDRESTART_MODE=l apt install ...`, otherwise apt restarts the Wi-Fi service. |
 | Video laggy | Make sure the robot sends JPEG (`/image_raw/compressed` exists) and nothing subscribes to raw `/image_raw` over Wi-Fi. |
 | Robot only turns, never walks | It walks only while the person is farther than about 1.2 m. |
+| Robot walks but its legs are frozen in RViz | Bug in MangDang's servo driver: after one slow servo read, replies get paired with the wrong request and `/joint_states` stops updating (`Invalid get_position response` in the robot's ros2_control log). Walking is unaffected; restarting bringup clears it for a while. Fix described in `archive/BRINGUP.md`, not applied. |
 
 ## Credits
 
