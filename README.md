@@ -1,9 +1,11 @@
-# Mini Pupper 2 — Lab Documentation
+# Mini Pupper 2: ROS 2 Jazzy person follower
 
-Documentation for the Mini Pupper 2 (MangDang) quadruped robot, written for the
-university robotics lab's engineers and professors: safety, hardware, first-time
-setup, calibration, the web controller, ROS 2 workspace/packages, ROS 2
-features with launch/stop commands, essential commands, troubleshooting, and
-reference links.
+The Mini Pupper 2 streams JPEG video; a laptop with ROS 2 Jazzy detects people with YOLO11n and sends back speed commands, so the robot turns toward a person and follows them.
 
-See [`Mini Pupper 2 - Lab Documentation.docx`](<Mini Pupper 2 - Lab Documentation.docx>).
+| File | Use |
+|---|---|
+| [LAB_MANUAL.md](LAB_MANUAL.md) | Short guide: what it is, safety, what was tested, common problems. |
+| [DEMO_RUNBOOK.md](DEMO_RUNBOOK.md) | Every command: new laptop install, Gazebo simulation, person follower on the robot. |
+| [person_follower.py](person_follower.py) | The person-follower application (runs on the laptop). |
+| [mini_pupper_live.rviz](mini_pupper_live.rviz) | RViz layout: robot model following the real legs, plus camera. |
+| [archive/](archive/) | Full engineering record, earlier setup notes, the red-object follower, lab documentation (.docx). |
